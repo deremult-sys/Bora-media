@@ -1,0 +1,1681 @@
+﻿/* ==========================================================================
+   BORA FM — Главная логика (app.js)
+   Собственный бесплатный 24/7 онлайн-эфир на JS + 3D-сцена бесконечности
+   ========================================================================== */
+
+(() => {
+  'use strict';
+
+  const SLASH = String.fromCharCode(47);
+  const AUDIO_USER = 'deremult-sys';
+  const AUDIO_BASE_URL = 'https:' + SLASH + SLASH + AUDIO_USER + '.github.io' + SLASH + 'Bora-audio' + SLASH;
+  const MEDIA_BASE_URL = 'https:' + SLASH + SLASH + AUDIO_USER + '.github.io' + SLASH + 'Bora-media' + SLASH;
+  const TG_HANDLE = 'feyksy';
+  const TG_URL = 'https:' + SLASH + SLASH + 't.me' + SLASH + TG_HANDLE;
+
+  const CATEGORY_FILES = [
+    { key: 'nature',     title: 'Природа и Земля',                    subtitle: '13,8 млрд лет назад — 20 тыс. лет назад', file: 'tracks-nature.json',     theme: 'cosmos' },
+    { key: 'science',    title: 'Основоположники наук',               subtitle: 'XXVII в. до н. э. — XX век',              file: 'tracks-science.json',    theme: 'sky' },
+    { key: 'inventions', title: 'Первые технологии и изобретения',    subtitle: '7000 г. до н. э. — 1969 г.',              file: 'tracks-inventions.json', theme: 'horizon' },
+    { key: 'transport',  title: 'Движение и покорение пространства',  subtitle: 'От финикийских кораблей до Луны',         file: 'tracks-transport.json',  theme: 'cosmos' },
+    { key: 'explorers',  title: 'Великие первооткрыватели и рекорды', subtitle: '1468 г. — 1985 г.',                       file: 'tracks-explorers.json',  theme: 'earth' },
+    { key: 'epics',      title: 'Эпосы и шедевры слова',              subtitle: 'Раздел наполняется',                      file: 'tracks-epics.json',      theme: 'horizon' }
+  ];
+
+  const ERAS_CONFIG = [
+    {
+      key: 'universe',
+      title: 'Эпоха I. Вселенная и Жизнь',
+      subtitle: '13,8 млрд — 20 тыс. лет назад',
+      theme: 'cosmos',
+      filter: (t) => t.categoryKey === 'nature'
+    },
+    {
+      key: 'ancient',
+      title: 'Эпоха II. Древний мир и Античность',
+      subtitle: 'До V века н. э.',
+      theme: 'sky',
+      filter: (t) => t.categoryKey !== 'nature' && (t.sortDate || 0) < 500
+    },
+    {
+      key: 'modern_early',
+      title: 'Эпоха III. Средневековье и Новое время',
+      subtitle: '500 — 1850 гг.',
+      theme: 'horizon',
+      filter: (t) => t.categoryKey !== 'nature' && (t.sortDate || 0) >= 500 && (t.sortDate || 0) < 1850
+    },
+    {
+      key: 'industrial_space',
+      title: 'Эпоха IV. Эра машин, атома и космоса',
+      subtitle: '1850 г. — наши дни',
+      theme: 'earth',
+      filter: (t) => t.categoryKey !== 'nature' && (t.sortDate || 0) >= 1850
+    }
+  ];
+
+  const EXTRA_PLAYLIST_SECTIONS = [
+    {
+      key: 'gilgamesh',
+      title: 'Эпос о Гильгамеше',
+      subtitle: 'Древнейший литературный эпос • Раздел наполняется',
+      theme: 'horizon',
+      desc: 'Музыкальный цикл по мотивам шумеро-аккадского эпоса о царе Урука — в процессе записи и подготовки.'
+    },
+    {
+      key: 'sport',
+      title: 'Спорт',
+      subtitle: 'Первые рекорды и олимпийские вершины • Раздел наполняется',
+      theme: 'earth',
+      desc: 'Истории первых чемпионов, легендарных стартов и мировых спортивных достижений — скоро в каталоге.'
+    },
+    {
+      key: 'piter',
+      title: 'Питер',
+      subtitle: 'Первые страницы истории Санкт-Петербурга • Раздел наполняется',
+      theme: 'sky',
+      desc: 'Музыкальная хроника основателей, архитекторов и главных открытий Северной столицы — скоро в эфире.'
+    },
+    {
+      key: 'dead_languages',
+      title: 'Мёртвые языки',
+      subtitle: 'Голоса древних цивилизаций • Раздел наполняется',
+      theme: 'cosmos',
+      desc: 'Композиции и реконструкции на шумерском, аккадском, древнеегипетском и других древних языках — скоро.'
+    }
+  ];
+
+  const MEDIA_SECTIONS = [
+    {
+      key: 'hammurabi',
+      title: 'Стела Хаммурапи (Столб)',
+      subtitle: 'Месопотамия • Вавилония • XVIII в. до н. э.',
+      file: 'media-mesopotamia.json',
+      theme: 'horizon'
+    }
+  ];
+
+  const MIX_SECTIONS = [
+    {
+      key: 'stories',
+      title: 'Истории',
+      file: 'mix-stories.json',
+      theme: 'horizon',
+      color: 'rgba(245, 176, 65, 0.22)',
+      border: 'rgba(245, 176, 65, 0.65)'
+    },
+    {
+      key: 'humor',
+      title: 'Юмор',
+      file: 'mix-humor.json',
+      theme: 'earth',
+      color: 'rgba(88, 214, 141, 0.20)',
+      border: 'rgba(88, 214, 141, 0.62)'
+    },
+    {
+      key: 'sad',
+      title: 'Грусть',
+      file: 'mix-sad.json',
+      theme: 'sky',
+      color: 'rgba(133, 193, 233, 0.20)',
+      border: 'rgba(133, 193, 233, 0.62)'
+    },
+    {
+      key: 'mix',
+      title: 'Микс',
+      file: 'mix-mix.json',
+      theme: 'cosmos',
+      color: 'rgba(162, 155, 254, 0.22)',
+      border: 'rgba(162, 155, 254, 0.65)'
+    }
+  ];
+
+  const EXACT_FILE_OVERRIDES = {
+    90: '090-henry-bessemer-converter.m4a',
+    97: '097-johannes-gutenberg-printing-press.m4a'
+  };
+
+  const state = {
+    categories: [],
+    allTracks: [],
+    broadcastOrder: [],
+    isMuted: true,
+    activeView: 'radio',
+    playlistStep: 'eras',
+    selectedEraKey: null,
+    selectedCategoryKey: null,
+    selectedTrack: null,
+    currentLiveTrack: null,
+    currentTheme: 'cosmos',
+    skipOffsetSec: 0,
+    adminClicks: 0,
+    adminClickTimer: null,
+    media: {
+      sectionKey: 'hammurabi',
+      cache: {},
+      index: 0,
+      isLoading: false,
+      error: null,
+      slideshowTimer: null
+    },
+    mix: {
+      sectionKey: null,
+      cache: {}
+    }
+  };
+
+  let isRadioLoading = false;
+
+  const stageContent = document.getElementById('stage-content');
+  const navRadioBtn = document.getElementById('nav-radio');
+  const navPlaylistBtn = document.getElementById('nav-playlist');
+  const dockBtns = Array.from(document.querySelectorAll('.dock-btn'));
+  const radioAudio = document.getElementById('radio-audio');
+  const brandTitle = document.querySelector('.brand-center h1');
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+
+  function clearStage() {
+    if (stageContent) stageContent.textContent = '';
+  }
+
+  function parseDurationSec(durStr) {
+    if (!durStr || typeof durStr !== 'string') return 210;
+    const parts = durStr.trim().split(':').map(Number);
+    if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+      return parts[0] * 60 + parts[1];
+    }
+    if (parts.length === 3) {
+      return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    }
+    return 210;
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function resolveAudioUrl(url) {
+    if (!url) return '';
+    let clean = url.trim();
+    if (clean.startsWith('http://') || clean.startsWith('https://')) return clean;
+
+    clean = clean.toLowerCase();
+    clean = clean.replace(/\.m4a\.m4a$/, '.m4a').replace(/_\.m4a$/, '.m4a').replace(/\.mp3$/, '.m4a');
+
+    const numMatch = clean.match(/^(\d+)-(.+)$/);
+    if (numMatch) {
+      const trackNum = parseInt(numMatch[1], 10);
+      if (EXACT_FILE_OVERRIDES[trackNum]) {
+        return AUDIO_BASE_URL + EXACT_FILE_OVERRIDES[trackNum];
+      }
+      const paddedNum = String(trackNum).padStart(3, '0');
+      clean = `${paddedNum}-${numMatch[2]}`;
+    }
+
+    return AUDIO_BASE_URL + clean;
+  }
+
+  function safeParseJsonArray(rawText) {
+    if (!rawText) return [];
+    let cleaned = rawText.trim();
+    cleaned = cleaned.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    if (cleaned.toLowerCase().startsWith('json')) {
+      cleaned = cleaned.slice(4).trim();
+    }
+    const firstBracket = cleaned.indexOf('[');
+    if (firstBracket > 0) {
+      cleaned = cleaned.slice(firstBracket);
+    }
+    try {
+      const parsed = JSON.parse(cleaned);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  async function loadCatalog() {
+    const loadedCategories = [];
+
+    for (const cat of CATEGORY_FILES) {
+      let tracks = [];
+      try {
+        const res = await fetch(cat.file, { cache: 'no-cache' });
+        if (res.ok) {
+          const text = await res.text();
+          tracks = safeParseJsonArray(text);
+        }
+      } catch (_) {
+        tracks = [];
+      }
+
+      const normalized = tracks.map((t, idx) => ({
+        ...t,
+        id: t.id || idx + 1,
+        category: t.category || cat.title,
+        categoryKey: cat.key,
+        theme: cat.theme,
+        durationSec: parseDurationSec(t.duration),
+        fullAudioUrl: resolveAudioUrl(t.audioUrl)
+      }));
+
+      loadedCategories.push({
+        ...cat,
+        tracks: normalized
+      });
+    }
+
+    state.categories = loadedCategories;
+    state.allTracks = loadedCategories.flatMap(c => c.tracks);
+
+    const savedOrder = localStorage.getItem('bora_broadcast_order');
+    if (savedOrder) {
+      try {
+        const urls = JSON.parse(savedOrder);
+        const map = new Map(state.allTracks.map(t => [t.audioUrl, t]));
+        const ordered = urls.map(u => map.get(u)).filter(Boolean);
+        if (ordered.length === state.allTracks.length && ordered.length > 0) {
+          state.broadcastOrder = ordered;
+        }
+      } catch (_) {}
+    }
+
+    if (!state.broadcastOrder.length) {
+      state.broadcastOrder = [...state.allTracks];
+    }
+  }
+
+  function getLiveBroadcastState() {
+    const list = state.broadcastOrder;
+    if (!list.length) return null;
+
+    const totalCycleSec = list.reduce((acc, t) => acc + t.durationSec, 0);
+    if (totalCycleSec <= 0) return null;
+
+    const nowSec = Math.floor(Date.now() / 1000) + state.skipOffsetSec;
+    let posInCycle = ((nowSec % totalCycleSec) + totalCycleSec) % totalCycleSec;
+
+    for (let i = 0; i < list.length; i++) {
+      const track = list[i];
+      if (posInCycle < track.durationSec) {
+        return {
+          track,
+          index: i,
+          elapsedSec: posInCycle,
+          remainingSec: track.durationSec - posInCycle,
+          progressPct: Math.min(100, (posInCycle / track.durationSec) * 100)
+        };
+      }
+      posInCycle -= track.durationSec;
+    }
+
+    return {
+      track: list[0],
+      index: 0,
+      elapsedSec: 0,
+      remainingSec: list[0].durationSec,
+      progressPct: 0
+    };
+  }
+
+  function muteRadioForExternalMedia() {
+    if (!state.isMuted) {
+      state.isMuted = true;
+      isRadioLoading = false;
+      radioAudio.pause();
+      updateRadioUI();
+    }
+  }
+
+  function stopCardMedia() {
+    const cardAudio = document.getElementById('card-audio-player');
+    const cardVideo = document.getElementById('card-video-player');
+    const mixAudio = document.getElementById('mix-audio-player');
+    if (cardAudio) {
+      cardAudio.pause();
+      cardAudio.removeAttribute('src');
+      cardAudio.load();
+    }
+    if (cardVideo) {
+      cardVideo.pause();
+      cardVideo.removeAttribute('src');
+      cardVideo.load();
+    }
+    if (mixAudio) {
+      mixAudio.pause();
+      mixAudio.removeAttribute('src');
+      mixAudio.load();
+    }
+    if (window.BoraGameLuca) {
+      window.BoraGameLuca.stop();
+    }
+  }
+
+  function playRadioAtCurrentTime(live) {
+    if (!live || state.isMuted) return;
+
+    radioAudio.removeAttribute('crossorigin');
+    const targetUrl = live.track.fullAudioUrl;
+
+    const applySeekAndPlay = () => {
+      const freshLive = getLiveBroadcastState() || live;
+      try {
+        if (isFinite(radioAudio.duration) && freshLive.elapsedSec < radioAudio.duration) {
+          radioAudio.currentTime = freshLive.elapsedSec;
+        }
+      } catch (_) {}
+      isRadioLoading = false;
+      radioAudio.play().catch(() => {
+        isRadioLoading = false;
+      });
+    };
+
+    if (radioAudio.src !== targetUrl) {
+      isRadioLoading = true;
+      radioAudio.src = targetUrl;
+      radioAudio.addEventListener('canplay', applySeekAndPlay, { once: true });
+      radioAudio.load();
+    } else if (radioAudio.readyState >= 2) {
+      applySeekAndPlay();
+    } else if (!isRadioLoading) {
+      isRadioLoading = true;
+      radioAudio.addEventListener('canplay', applySeekAndPlay, { once: true });
+      radioAudio.load();
+    }
+  }
+
+  radioAudio.addEventListener('error', () => {
+    isRadioLoading = false;
+    if (state.isMuted) return;
+
+    const live = getLiveBroadcastState();
+    if (!live) return;
+
+    state.skipOffsetSec += (live.remainingSec + 1);
+    const nextLive = getLiveBroadcastState();
+    if (nextLive) {
+      updateRadioUI();
+      playRadioAtCurrentTime(nextLive);
+    }
+  });
+
+  radioAudio.addEventListener('ended', () => {
+    isRadioLoading = false;
+    if (state.isMuted) return;
+    const live = getLiveBroadcastState();
+    if (live && live.remainingSec > 1 && live.remainingSec < 25) {
+      state.skipOffsetSec += live.remainingSec;
+    }
+    syncRadioStream(true);
+    updateRadioUI();
+  });
+
+  function syncRadioStream(forceSeek = false) {
+    const live = getLiveBroadcastState();
+    if (!live) return;
+
+    const prevId = state.currentLiveTrack ? `${state.currentLiveTrack.categoryKey}_${state.currentLiveTrack.id}` : '';
+    const currId = `${live.track.categoryKey}_${live.track.id}`;
+    state.currentLiveTrack = live.track;
+
+    if (state.activeView === 'radio') {
+      state.currentTheme = live.track.theme || 'cosmos';
+    }
+
+    if (state.isMuted) {
+      if (!radioAudio.paused) radioAudio.pause();
+      return;
+    }
+
+    if (isRadioLoading && !forceSeek) return;
+
+    if (prevId !== currId || forceSeek) {
+      playRadioAtCurrentTime(live);
+    } else if (radioAudio.readyState >= 2 && Math.abs(radioAudio.currentTime - live.elapsedSec) > 4) {
+      playRadioAtCurrentTime(live);
+    } else if (radioAudio.paused && radioAudio.readyState >= 2 && !radioAudio.seeking) {
+      radioAudio.play().catch(() => {});
+    }
+  }
+
+  function toggleRadioMute() {
+    stopCardMedia();
+    state.isMuted = !state.isMuted;
+
+    if (state.isMuted) {
+      isRadioLoading = false;
+      radioAudio.pause();
+    } else {
+      const live = getLiveBroadcastState();
+      playRadioAtCurrentTime(live);
+    }
+    updateRadioUI();
+  }
+
+  function setActiveNavHighlight() {
+    navRadioBtn.classList.toggle('active', state.activeView === 'radio');
+    navPlaylistBtn.classList.toggle('active', state.activeView === 'playlist');
+    dockBtns.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === state.activeView);
+    });
+  }
+
+  function switchView(viewName) {
+    if (viewName !== 'games' && window.BoraGameLuca) {
+      window.BoraGameLuca.stop();
+    }
+    if (viewName !== 'media' && state.media.slideshowTimer) {
+      clearInterval(state.media.slideshowTimer);
+      state.media.slideshowTimer = null;
+    }
+
+    state.activeView = viewName;
+    setActiveNavHighlight();
+
+    if (viewName === 'games' || viewName === 'shara' || viewName === 'mix') {
+      muteRadioForExternalMedia();
+    }
+
+    if (viewName === 'radio') {
+      const live = getLiveBroadcastState();
+      if (live) state.currentTheme = live.track.theme || 'cosmos';
+      renderRadioView();
+    } else if (viewName === 'playlist') {
+      renderPlaylistView();
+    } else if (viewName === 'know') {
+      state.currentTheme = 'sky';
+      renderKnowView();
+    } else if (viewName === 'order') {
+      state.currentTheme = 'horizon';
+      renderOrderView();
+    } else if (viewName === 'games') {
+      state.currentTheme = 'earth';
+      if (window.BoraGameLuca) {
+        window.BoraGameLuca.mount(stageContent);
+      } else {
+        renderStubView('Игры Bora FM', 'Подключите файл game-luca.js для запуска игры.');
+      }
+    } else if (viewName === 'media') {
+      const sec = getActiveMediaSection();
+      state.currentTheme = sec?.theme || 'horizon';
+      renderMediaView();
+    } else if (viewName === 'shara' || viewName === 'mix') {
+      state.mix.sectionKey = null;
+      state.currentTheme = 'cosmos';
+      renderMixView();
+    }
+  }
+  function renderRadioView() {
+    clearStage();
+    const live = getLiveBroadcastState();
+    if (!live) {
+      const stub = el('div', 'stub-box');
+      stub.append(
+        el('h2', '', 'Нет данных эфира'),
+        el('p', '', 'Загрузите файлы на GitHub Pages или откройте через локальный сервер — браузер блокирует чтение JSON напрямую с диска (file://).')
+      );
+      stageContent.appendChild(stub);
+      return;
+    }
+
+    const { track, elapsedSec, progressPct } = live;
+
+    const view = el('div', 'radio-view');
+    view.style.justifyContent = 'space-between';
+
+    const badge = el('button', 'live-badge');
+    badge.id = 'radio-trigger-btn';
+    badge.style.cursor = 'pointer';
+    badge.setAttribute('aria-label', 'Приглушить или включить звук эфира');
+    badge.addEventListener('click', toggleRadioMute);
+
+    const dot = el('span', `live-dot ${state.isMuted ? 'muted' : ''}`);
+    dot.id = 'live-dot';
+    const statusText = el('span', '', state.isMuted ? 'Эфир без звука • Нажмите' : 'Прямой эфир 24/7');
+    statusText.id = 'live-status-text';
+    badge.append(dot, statusText);
+
+    const card = el('div', 'radio-track-card');
+    const catEl = el('div', 'radio-cycle-label', `${track.category} • ${track.year || ''}`);
+    catEl.id = 'live-track-cat';
+    const titleEl = el('div', 'radio-track-title', track.title);
+    titleEl.id = 'live-track-title';
+
+    const progWrap = el('div', 'radio-progress-wrap');
+    const progFill = el('div', 'radio-progress-fill');
+    progFill.id = 'live-progress-fill';
+    progFill.style.width = `${progressPct.toFixed(1)}%`;
+    progWrap.appendChild(progFill);
+
+    const timeRow = el('div', 'radio-time-row');
+    const elSpan = el('span', '', formatTime(elapsedSec));
+    elSpan.id = 'live-time-elapsed';
+    const totSpan = el('span', '', track.duration);
+    totSpan.id = 'live-time-total';
+    timeRow.append(elSpan, totSpan);
+
+    card.append(catEl, titleEl, progWrap, timeRow);
+    view.append(badge, card);
+    stageContent.appendChild(view);
+  }
+
+  function updateRadioUI() {
+    const live = getLiveBroadcastState();
+    if (!live) return;
+
+    if (state.activeView === 'media') {
+      const mDot = document.getElementById('media-live-dot');
+      const mText = document.getElementById('media-live-text');
+      if (mDot) mDot.className = `live-dot ${state.isMuted ? 'muted' : ''}`;
+      if (mText) {
+        const prefix = state.isMuted ? 'Эфир без звука • Включить' : 'Эфир 24/7 • Приглушить';
+        mText.textContent = `${prefix} • ${live.track.title}`;
+      }
+      return;
+    }
+
+    if (state.activeView !== 'radio') return;
+
+    const dot = document.getElementById('live-dot');
+    const statusText = document.getElementById('live-status-text');
+    const catEl = document.getElementById('live-track-cat');
+    const titleEl = document.getElementById('live-track-title');
+    const fillEl = document.getElementById('live-progress-fill');
+    const elapsedEl = document.getElementById('live-time-elapsed');
+    const totalEl = document.getElementById('live-time-total');
+
+    if (dot) dot.className = `live-dot ${state.isMuted ? 'muted' : ''}`;
+    if (statusText) statusText.textContent = state.isMuted ? 'Эфир без звука • Нажмите' : 'Прямой эфир 24/7';
+    if (catEl) catEl.textContent = `${live.track.category} • ${live.track.year || ''}`;
+    if (titleEl) titleEl.textContent = live.track.title;
+    if (fillEl) fillEl.style.width = `${live.progressPct.toFixed(1)}%`;
+    if (elapsedEl) elapsedEl.textContent = formatTime(live.elapsedSec);
+    if (totalEl) totalEl.textContent = live.track.duration;
+  }
+
+  /* ========================================================================
+     НОТНЫЙ ПЛЕЙЛИСТ: Эпохи + 4 новых раздела -> Направления -> Партитура
+     ======================================================================== */
+  function renderPlaylistView() {
+    if (state.playlistStep === 'eras') {
+      renderStaffEras();
+    } else if (state.playlistStep === 'categories') {
+      renderStaffDirections();
+    } else if (state.playlistStep === 'tracks') {
+      renderScoreList();
+    } else if (state.playlistStep === 'card') {
+      renderTrackCard();
+    }
+  }
+
+  function renderStaffEras() {
+    clearStage();
+    state.currentTheme = 'sky';
+
+    const header = el('div', 'playlist-header');
+    const crumb = el('span', 'playlist-breadcrumb', `Нотный стан • Эпохи (${state.allTracks.length})`);
+    crumb.style.textAlign = 'left';
+    header.appendChild(crumb);
+
+    const staff = el('div', 'staff-container');
+    ERAS_CONFIG.forEach(era => {
+      const count = state.allTracks.filter(era.filter).length;
+      const btn = el('button', 'staff-node');
+      const head = el('span', 'note-head');
+      const title = el('div', 'staff-node-title', era.title);
+      const meta = el('div', 'staff-node-meta', `${era.subtitle} • ${count} треков`);
+      btn.append(head, title, meta);
+
+      btn.addEventListener('click', () => {
+        state.selectedEraKey = era.key;
+        state.playlistStep = 'categories';
+        renderPlaylistView();
+      });
+
+      staff.appendChild(btn);
+    });
+
+    EXTRA_PLAYLIST_SECTIONS.forEach(sec => {
+      const btn = el('button', 'staff-node');
+      const head = el('span', 'note-head');
+      const title = el('div', 'staff-node-title', sec.title);
+      const meta = el('div', 'staff-node-meta', sec.subtitle);
+      btn.append(head, title, meta);
+
+      btn.addEventListener('click', () => {
+        renderExtraSectionStub(sec);
+      });
+
+      staff.appendChild(btn);
+    });
+
+    stageContent.append(header, staff);
+  }
+
+  function renderExtraSectionStub(sec) {
+    clearStage();
+    state.currentTheme = sec.theme || 'horizon';
+
+    const header = el('div', 'playlist-header');
+    const backBtn = el('button', 'playlist-back-btn', '← Эпохи');
+    backBtn.addEventListener('click', () => {
+      state.playlistStep = 'eras';
+      renderPlaylistView();
+    });
+    const crumb = el('span', 'playlist-breadcrumb', sec.title);
+    header.append(backBtn, crumb);
+
+    const stub = el('div', 'stub-box');
+    stub.append(el('h2', '', sec.title), el('p', '', sec.desc));
+
+    stageContent.append(header, stub);
+  }
+
+  function renderStaffDirections() {
+    clearStage();
+    const era = ERAS_CONFIG.find(e => e.key === state.selectedEraKey);
+    if (!era) {
+      state.playlistStep = 'eras';
+      renderStaffEras();
+      return;
+    }
+
+    state.currentTheme = era.theme || 'sky';
+
+    const header = el('div', 'playlist-header');
+    const backBtn = el('button', 'playlist-back-btn', '← Эпохи');
+    backBtn.addEventListener('click', () => {
+      state.playlistStep = 'eras';
+      renderPlaylistView();
+    });
+    const crumb = el('span', 'playlist-breadcrumb', era.title);
+    header.append(backBtn, crumb);
+
+    const eraTracks = state.allTracks.filter(era.filter);
+    const staff = el('div', 'staff-container');
+
+    state.categories.forEach(cat => {
+      const matching = eraTracks.filter(t => t.categoryKey === cat.key);
+      if (!matching.length) return;
+
+      const btn = el('button', 'staff-node');
+      const head = el('span', 'note-head');
+      const title = el('div', 'staff-node-title', cat.title);
+      const meta = el('div', 'staff-node-meta', `Направление • ${matching.length} треков`);
+      btn.append(head, title, meta);
+
+      btn.addEventListener('click', () => {
+        state.selectedCategoryKey = cat.key;
+        state.playlistStep = 'tracks';
+        renderPlaylistView();
+      });
+
+      staff.appendChild(btn);
+    });
+
+    stageContent.append(header, staff);
+  }
+
+  function renderScoreList() {
+    clearStage();
+    const era = ERAS_CONFIG.find(e => e.key === state.selectedEraKey);
+    const cat = state.categories.find(c => c.key === state.selectedCategoryKey);
+    if (!era || !cat) {
+      state.playlistStep = 'eras';
+      renderStaffEras();
+      return;
+    }
+
+    state.currentTheme = cat.theme || 'horizon';
+
+    const header = el('div', 'playlist-header');
+    const backBtn = el('button', 'playlist-back-btn', '← Направления');
+    backBtn.addEventListener('click', () => {
+      state.playlistStep = 'categories';
+      renderPlaylistView();
+    });
+    const crumb = el('span', 'playlist-breadcrumb', cat.title);
+    header.append(backBtn, crumb);
+
+    const tracks = state.allTracks
+      .filter(era.filter)
+      .filter(t => t.categoryKey === cat.key);
+
+    const list = el('div', 'score-list');
+    tracks.forEach((track, idx) => {
+      const row = el('button', 'score-row');
+      const num = el('span', 'score-num', String(idx + 1).padStart(2, '0'));
+      const info = el('div', 'score-info');
+      const tTitle = el('div', 'score-title', track.title);
+      const tMeta = el('div', 'staff-node-meta', `${track.year || ''} • ${track.genre || ''}`);
+      info.append(tTitle, tMeta);
+      const dur = el('span', 'score-dur', track.duration);
+
+      row.append(num, info, dur);
+      row.addEventListener('click', () => {
+        state.selectedTrack = track;
+        state.playlistStep = 'card';
+        renderPlaylistView();
+      });
+
+      list.appendChild(row);
+    });
+
+    stageContent.append(header, list);
+  }
+
+  function renderTrackCard() {
+    clearStage();
+    const track = state.selectedTrack;
+    if (!track) {
+      state.playlistStep = 'tracks';
+      renderPlaylistView();
+      return;
+    }
+
+    state.currentTheme = track.theme || 'cosmos';
+
+    const header = el('div', 'playlist-header');
+    const backBtn = el('button', 'playlist-back-btn', '← Партитура');
+    backBtn.addEventListener('click', () => {
+      stopCardMedia();
+      state.playlistStep = 'tracks';
+      renderPlaylistView();
+    });
+    const crumb = el('span', 'playlist-breadcrumb', track.category);
+    header.append(backBtn, crumb);
+
+    const card = el('div', 'song-card');
+    const meta = el('div', 'song-card-meta', `${track.year || ''} • ${track.genre || ''} • ${track.duration}`);
+    const title = el('div', 'song-card-title', track.title);
+
+    const mediaBox = el('div', track.videoUrl ? 'song-video-box' : '');
+    if (track.videoUrl) {
+      const video = document.createElement('video');
+      video.id = 'card-video-player';
+      video.src = track.videoUrl;
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+      video.addEventListener('play', muteRadioForExternalMedia);
+      mediaBox.appendChild(video);
+    } else {
+      mediaBox.style.background = 'rgba(11,25,56,0.65)';
+      mediaBox.style.borderRadius = '12px';
+      mediaBox.style.padding = '10px';
+      const audio = document.createElement('audio');
+      audio.id = 'card-audio-player';
+      audio.src = track.fullAudioUrl;
+      audio.controls = true;
+      audio.preload = 'metadata';
+      audio.style.width = '100%';
+      audio.style.height = '36px';
+      audio.addEventListener('play', muteRadioForExternalMedia);
+      mediaBox.appendChild(audio);
+    }
+
+    const desc = el('div', 'song-card-desc', track.fact || '');
+
+    card.append(meta, title, mediaBox, desc);
+    stageContent.append(header, card);
+  }
+
+  /* ========================================================================
+     ТИХИЕ РАЗДЕЛЫ: «ЗНАЙ» И «ЗАКАЗ»
+     ======================================================================== */
+  function renderKnowView() {
+    clearStage();
+    const panel = el('div', 'info-panel');
+
+    const h2 = el('h2', '', 'О проекте BORA FM');
+    const p1 = el('p', '', 'Bora FM — радио о первых: музыкальная хроника главных открытий, изобретений и рекордов в истории Вселенной и человечества.');
+    const h3 = el('h3', '', 'Как устроен эфир');
+
+    const ul = document.createElement('ul');
+    ul.append(
+      el('li', '', 'Прямой эфир работает круглосуточно по мировому времени: все слушатели слышат одну композицию в одну секунду.'),
+      el('li', '', 'В «Плейлисте» композиции выстроены на нотном стане по эпохам и направлениям.')
+    );
+
+    const legal = el(
+      'div',
+      'legal-box',
+      'Правовая информация: Все аудиовизуальные произведения, фонограммы и описания на сайте bora-fm.ru являются объектами авторского права и смежных прав (Часть IV ГК РФ, ст. 1259, 1270, 1301). Незаконное копирование, публичное воспроизведение или распространение без согласия правообладателя влечёт гражданско-правовую, административную (ст. 7.12 КоАП РФ) и уголовную (ст. 146 УК РФ) ответственность.'
+    );
+
+    const link = el('a', 'action-link-btn', 'Связаться с автором: @' + TG_HANDLE);
+    link.href = TG_URL;
+    link.target = '_blank';
+    link.rel = 'noopener';
+
+    panel.append(h2, p1, h3, ul, legal, link);
+    stageContent.appendChild(panel);
+  }
+
+  function renderOrderView() {
+    clearStage();
+    const panel = el('div', 'info-panel');
+
+    const h2 = el('h2', '', 'Заказ и сотрудничество');
+    const p1 = el('p', '', 'Предложите героя или историческое событие для новых выпусков Bora FM либо свяжитесь с автором по вопросам сотрудничества и создания персональной композиции.');
+
+    const ul = document.createElement('ul');
+    ul.append(
+      el('li', '', 'Предложить тему в каталог «Самые первые в истории»'),
+      el('li', '', 'Заказать персональную песню о событии или человеке'),
+      el('li', '', 'Обсудить сотрудничество и информационное партнёрство')
+    );
+
+    const note = el(
+      'div',
+      'legal-box',
+      'Сайт bora-fm.ru не собирает и не обрабатывает персональные данные посетителей. Все заявки и предложения принимаются напрямую в личных сообщениях Telegram.'
+    );
+
+    const tgDirect = el('a', 'action-link-btn', 'Написать автору в Telegram (@' + TG_HANDLE + ')');
+    tgDirect.href = TG_URL;
+    tgDirect.target = '_blank';
+    tgDirect.rel = 'noopener';
+
+    panel.append(h2, p1, ul, note, tgDirect);
+    stageContent.appendChild(panel);
+  }
+
+  function renderStubView(title, desc) {
+    clearStage();
+    const stub = el('div', 'stub-box');
+    stub.append(el('h2', '', title), el('p', '', desc));
+    stageContent.appendChild(stub);
+  }
+
+  /* ========================================================================
+     РАЗДЕЛ «МЕДИА»: РАСШИРЯЕМЫЙ КАТАЛОГ ФОТО (BORA-MEDIA)
+     ======================================================================== */
+  function getActiveMediaSection() {
+    return MEDIA_SECTIONS.find(s => s.key === state.media.sectionKey) || MEDIA_SECTIONS[0];
+  }
+
+  function getActiveMediaItems() {
+    const sec = getActiveMediaSection();
+    return sec ? (state.media.cache[sec.key] || []) : [];
+  }
+
+  async function loadMediaSection(sectionKey) {
+    const sec = MEDIA_SECTIONS.find(s => s.key === sectionKey) || MEDIA_SECTIONS[0];
+    if (!sec) return;
+    if (state.media.cache[sec.key]?.length || state.media.isLoading) return;
+
+    state.media.isLoading = true;
+    state.media.error = null;
+
+    try {
+      const res = await fetch(sec.file, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`Не удалось загрузить каталог ${sec.file}`);
+      const list = safeParseJsonArray(await res.text());
+
+      const items = list.map(entry => {
+        const fullUrl = entry.file.startsWith('http') ? entry.file : MEDIA_BASE_URL + entry.file;
+        return {
+          title: entry.title || sec.title,
+          objectDate: entry.date || '',
+          medium: entry.material || '',
+          primaryImageSmall: fullUrl,
+          primaryImage: fullUrl
+        };
+      });
+
+      if (!items.length) throw new Error('Раздел пока наполняется');
+
+      state.media.cache[sec.key] = items;
+      state.media.index = 0;
+    } catch (err) {
+      state.media.error = err.message || 'Ошибка загрузки экспонатов';
+    } finally {
+      state.media.isLoading = false;
+      if (state.activeView === 'media') renderMediaView();
+    }
+  }
+
+  function selectMediaSection(sectionKey) {
+    if (state.media.slideshowTimer) {
+      clearInterval(state.media.slideshowTimer);
+      state.media.slideshowTimer = null;
+    }
+    state.media.sectionKey = sectionKey;
+    state.media.index = 0;
+    state.media.error = null;
+    const sec = getActiveMediaSection();
+    if (sec?.theme) state.currentTheme = sec.theme;
+    renderMediaView();
+  }
+
+  function stepMedia(delta) {
+    const len = getActiveMediaItems().length;
+    if (!len) return;
+    state.media.index = (state.media.index + delta + len) % len;
+    renderMediaView();
+  }
+
+  function shuffleMediaItems() {
+    const sec = getActiveMediaSection();
+    const arr = [...getActiveMediaItems()];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    if (sec) state.media.cache[sec.key] = arr;
+    state.media.index = 0;
+    renderMediaView();
+  }
+
+  function toggleMediaSlideshow() {
+    if (state.media.slideshowTimer) {
+      clearInterval(state.media.slideshowTimer);
+      state.media.slideshowTimer = null;
+    } else {
+      state.media.slideshowTimer = setInterval(() => {
+        if (state.activeView !== 'media') {
+          clearInterval(state.media.slideshowTimer);
+          state.media.slideshowTimer = null;
+          return;
+        }
+        stepMedia(1);
+      }, 8000);
+    }
+    renderMediaView();
+  }
+
+  function renderMediaView() {
+    clearStage();
+    const sec = getActiveMediaSection();
+    const items = getActiveMediaItems();
+
+    const wrap = el('div', 'media-view');
+    wrap.style.cssText = 'display:flex;flex-direction:column;justify-content:space-between;height:100%;gap:8px;';
+
+    const topCol = el('div', 'media-top-col');
+    topCol.style.cssText = 'display:flex;flex-direction:column;gap:6px;align-items:center;width:100%;';
+
+    const live = getLiveBroadcastState();
+    const radioBar = el('button', 'live-badge');
+    radioBar.style.cssText = 'cursor:pointer;width:100%;max-width:560px;justify-content:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    radioBar.addEventListener('click', toggleRadioMute);
+
+    const mDot = el('span', `live-dot ${state.isMuted ? 'muted' : ''}`);
+    mDot.id = 'media-live-dot';
+    const prefix = state.isMuted ? 'Эфир без звука • Включить' : 'Эфир 24/7 • Приглушить';
+    const trackLabel = live ? ` • ${live.track.title}` : '';
+    const mText = el('span', '', `${prefix}${trackLabel}`);
+    mText.id = 'media-live-text';
+    mText.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    radioBar.append(mDot, mText);
+    topCol.appendChild(radioBar);
+
+    if (MEDIA_SECTIONS.length > 1) {
+      const tabsRow = el('div', 'media-sections-bar');
+      tabsRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;';
+      MEDIA_SECTIONS.forEach(s => {
+        const tab = el('button', 'admin-btn', s.title);
+        if (s.key === sec.key) {
+          tab.style.borderColor = '#F5B041';
+          tab.style.color = '#FFE599';
+        }
+        tab.addEventListener('click', () => selectMediaSection(s.key));
+        tabsRow.appendChild(tab);
+      });
+      topCol.appendChild(tabsRow);
+    }
+
+    wrap.appendChild(topCol);
+
+    if (!items.length) {
+      const box = el('div', 'stub-box');
+      if (state.media.error) {
+        const retryBtn = el('button', 'admin-btn', 'Повторить загрузку');
+        retryBtn.style.marginTop = '10px';
+        retryBtn.addEventListener('click', () => {
+          state.media.error = null;
+          loadMediaSection(sec.key);
+          renderMediaView();
+        });
+        box.append(el('h2', '', `${sec.title} • Архив Bora FM`), el('p', '', state.media.error), retryBtn);
+      } else {
+        box.append(el('h2', '', sec.title), el('p', '', `Загрузка экспонатов раздела «${sec.title}»...`));
+        loadMediaSection(sec.key);
+      }
+      wrap.appendChild(box);
+      stageContent.appendChild(wrap);
+      return;
+    }
+
+    const item = items[state.media.index];
+    const thumbUrl = item.primaryImageSmall || item.primaryImage;
+    const fullUrl = item.primaryImage || item.primaryImageSmall;
+
+    const centerZone = el('div', 'media-center-zone');
+    centerZone.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;padding:4px 0;';
+
+    const frame = el('a', 'media-art-frame');
+    frame.href = fullUrl;
+    frame.target = '_blank';
+    frame.rel = 'noopener noreferrer';
+    frame.title = 'Открыть оригинал в полном разрешении в новой вкладке';
+    frame.style.cssText = 'display:flex;align-items:center;justify-content:center;max-height:46vh;max-width:92%;border-radius:14px;overflow:hidden;border:1px solid rgba(245,176,65,0.42);background:rgba(5,8,20,0.72);box-shadow:0 12px 36px rgba(0,0,0,0.65);cursor:zoom-in;transition:transform 0.2s ease;';
+
+    const img = document.createElement('img');
+    img.src = thumbUrl;
+    img.alt = item.title || sec.title;
+    img.style.cssText = 'max-height:45vh;max-width:100%;width:auto;height:auto;object-fit:contain;display:block;';
+    frame.appendChild(img);
+
+    let touchStartX = 0;
+    frame.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    frame.addEventListener('touchend', (e) => {
+      const dx = e.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(dx) > 42) {
+        e.preventDefault();
+        stepMedia(dx < 0 ? 1 : -1);
+      }
+    });
+
+    centerZone.appendChild(frame);
+    wrap.appendChild(centerZone);
+
+    const bottomZone = el('div', 'media-bottom-zone');
+    bottomZone.style.cssText = 'background:rgba(7,12,28,0.82);backdrop-filter:blur(8px);border:1px solid rgba(133,193,233,0.22);border-radius:14px;padding:10px 14px;max-width:640px;width:100%;margin:0 auto;text-align:center;';
+
+    const headerTag = el(
+      'div',
+      'radio-cycle-label',
+      `${sec.title} • Экспонат ${state.media.index + 1} из ${items.length} • Архив Bora FM`
+    );
+    const titleEl = el('div', 'radio-track-title', item.title || 'Без названия');
+    titleEl.style.cssText = 'font-size:1.02rem;margin:3px 0;';
+
+    const metaParts = [item.objectDate, item.medium].filter(Boolean);
+    const metaEl = el('div', 'staff-node-meta', metaParts.join(' • ') || sec.subtitle);
+    metaEl.style.marginBottom = '8px';
+
+    const controls = el('div', 'media-controls');
+    controls.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;';
+
+    const prevBtn = el('button', 'admin-btn', '← Назад');
+    prevBtn.addEventListener('click', () => stepMedia(-1));
+
+    const nextBtn = el('button', 'admin-btn', 'Вперёд →');
+    nextBtn.addEventListener('click', () => stepMedia(1));
+
+    const slideBtn = el(
+      'button',
+      'admin-btn',
+      state.media.slideshowTimer ? '⏸ Пауза (8с)' : '▶ Слайд-шоу'
+    );
+    if (state.media.slideshowTimer) {
+      slideBtn.style.borderColor = '#F5B041';
+      slideBtn.style.color = '#FFE599';
+    }
+    slideBtn.addEventListener('click', toggleMediaSlideshow);
+
+    const shuffleBtn = el('button', 'admin-btn', 'Перемешать');
+    shuffleBtn.addEventListener('click', shuffleMediaItems);
+
+    controls.append(prevBtn, nextBtn, slideBtn, shuffleBtn);
+    bottomZone.append(headerTag, titleEl, metaEl, controls);
+    wrap.appendChild(bottomZone);
+
+    stageContent.appendChild(wrap);
+  }
+
+  /* ========================================================================
+     РАЗДЕЛ «МИКС»: 4 ПОСТОЯННЫХ КРУГА (ИСТОРИИ, ЮМОР, ГРУСТЬ, МИКС)
+     ======================================================================== */
+  async function openMixSection(sec) {
+    state.mix.sectionKey = sec.key;
+    state.currentTheme = sec.theme || 'cosmos';
+
+    if (!state.mix.cache[sec.key]) {
+      try {
+        const res = await fetch(sec.file, { cache: 'no-cache' });
+        if (res.ok) {
+          const raw = safeParseJsonArray(await res.text());
+          state.mix.cache[sec.key] = raw.map((t, idx) => ({
+            ...t,
+            id: t.id || idx + 1,
+            fullAudioUrl: resolveAudioUrl(t.audioUrl || t.file || '')
+          }));
+        } else {
+          state.mix.cache[sec.key] = [];
+        }
+      } catch (_) {
+        state.mix.cache[sec.key] = [];
+      }
+    }
+
+    renderMixView();
+  }
+
+  function renderMixView() {
+    clearStage();
+
+    if (!state.mix.sectionKey) {
+      const wrap = el('div', 'mix-hub');
+      wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:18px;';
+
+      const label = el('div', 'playlist-breadcrumb', 'Микс • Выберите настроение');
+      const grid = el('div', 'mix-circles-grid');
+      grid.style.cssText = 'display:grid;grid-template-columns:repeat(2, minmax(126px, 148px));gap:18px;justify-content:center;align-items:center;';
+
+      MIX_SECTIONS.forEach(sec => {
+        const circle = el('button', 'mix-circle-btn');
+        circle.style.cssText = `width:136px;height:136px;border-radius:50%;border:1.5px solid ${sec.border};background:radial-gradient(circle at 30% 30%, ${sec.color}, rgba(7,12,28,0.86));box-shadow:0 10px 28px rgba(0,0,0,0.55);color:#F4F7FB;font-family:inherit;font-size:1.05rem;font-weight:700;letter-spacing:0.03em;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:transform 0.18s ease, box-shadow 0.18s ease;`;
+
+        const titleSpan = el('span', '', sec.title);
+        const subSpan = el('span', '', 'Скоро');
+        subSpan.style.cssText = 'font-size:0.72rem;font-weight:400;opacity:0.72;letter-spacing:0.04em;';
+
+        circle.append(titleSpan, subSpan);
+        circle.addEventListener('click', () => openMixSection(sec));
+        grid.appendChild(circle);
+      });
+
+      wrap.append(label, grid);
+      stageContent.appendChild(wrap);
+      return;
+    }
+
+    const sec = MIX_SECTIONS.find(s => s.key === state.mix.sectionKey) || MIX_SECTIONS[0];
+    const tracks = state.mix.cache[sec.key] || [];
+
+    const header = el('div', 'playlist-header');
+    const backBtn = el('button', 'playlist-back-btn', '← Круги');
+    backBtn.addEventListener('click', () => {
+      stopCardMedia();
+      state.mix.sectionKey = null;
+      state.currentTheme = 'cosmos';
+      renderMixView();
+    });
+    const crumb = el('span', 'playlist-breadcrumb', `Микс • ${sec.title}`);
+    header.append(backBtn, crumb);
+
+    if (!tracks.length) {
+      const stub = el('div', 'stub-box');
+      stub.append(
+        el('h2', '', sec.title),
+        el('p', '', `Раздел «${sec.title}» наполняется. Новые треки появятся здесь автоматически после загрузки в ${sec.file}.`)
+      );
+      stageContent.append(header, stub);
+      return;
+    }
+
+    const playerBox = el('div', 'song-card');
+    playerBox.style.marginBottom = '10px';
+    const nowTitle = el('div', 'radio-cycle-label', `Выберите композицию (${tracks.length})`);
+    const audio = document.createElement('audio');
+    audio.id = 'mix-audio-player';
+    audio.controls = true;
+    audio.preload = 'metadata';
+    audio.style.cssText = 'width:100%;height:36px;margin-top:6px;';
+    audio.addEventListener('play', muteRadioForExternalMedia);
+    playerBox.append(nowTitle, audio);
+
+    const list = el('div', 'score-list');
+    tracks.forEach((t, idx) => {
+      const row = el('button', 'score-row');
+      const num = el('span', 'score-num', String(idx + 1).padStart(2, '0'));
+      const info = el('div', 'score-info');
+      info.append(el('div', 'score-title', t.title || `Трек ${idx + 1}`));
+      const dur = el('span', 'score-dur', t.duration || '');
+      row.append(num, info, dur);
+      row.addEventListener('click', () => {
+        muteRadioForExternalMedia();
+        nowTitle.textContent = t.title || `Трек ${idx + 1}`;
+        audio.src = t.fullAudioUrl;
+        audio.play().catch(() => {});
+      });
+      list.appendChild(row);
+    });
+
+    stageContent.append(header, playerBox, list);
+  }
+  /* ========================================================================
+     СКРЫТЫЙ АДМИН-РЕЖИМ: ТАСОВКА ФАРО (74 + 74)
+     ======================================================================== */
+  function faroShuffle(list, outShuffle = true) {
+    const mid = Math.floor(list.length / 2);
+    const top = list.slice(0, mid);
+    const bottom = list.slice(mid);
+    const result = [];
+    const maxLen = Math.max(top.length, bottom.length);
+
+    for (let i = 0; i < maxLen; i++) {
+      if (outShuffle) {
+        if (i < top.length) result.push(top[i]);
+        if (i < bottom.length) result.push(bottom[i]);
+      } else {
+        if (i < bottom.length) result.push(bottom[i]);
+        if (i < top.length) result.push(top[i]);
+      }
+    }
+    return result;
+  }
+
+  function openAdminFaroModal() {
+    if (document.getElementById('admin-faro-modal')) return;
+
+    const modal = el('div', 'admin-modal');
+    modal.id = 'admin-faro-modal';
+
+    const topRow = document.createElement('div');
+    topRow.style.display = 'flex';
+    topRow.style.justifyContent = 'space-between';
+    topRow.style.alignItems = 'center';
+
+    const title = el('h3', '', `Админ: Тасовка Фаро (${state.broadcastOrder.length} треков)`);
+    const closeBtn = el('button', 'playlist-back-btn', 'Закрыть');
+    closeBtn.addEventListener('click', () => modal.remove());
+    topRow.append(title, closeBtn);
+
+    const controls = el('div', 'admin-controls');
+    const b1 = el('button', 'admin-btn', 'Фаро × 1 (74 + 74)');
+    const b3 = el('button', 'admin-btn', 'Фаро × 3 (через 3)');
+    const bReset = el('button', 'admin-btn', 'Сброс по порядку');
+    const bCopy = el('button', 'admin-btn', 'Копировать JSON');
+    controls.append(b1, b3, bReset, bCopy);
+
+    const outArea = el('textarea', 'admin-output');
+    outArea.readOnly = true;
+
+    const refreshOut = () => {
+      const exportList = state.broadcastOrder.map((t, i) => ({
+        order: i + 1,
+        title: t.title,
+        audioUrl: t.audioUrl,
+        duration: t.duration
+      }));
+      outArea.value = JSON.stringify(exportList, null, 2);
+      localStorage.setItem('bora_broadcast_order', JSON.stringify(state.broadcastOrder.map(t => t.audioUrl)));
+      syncRadioStream(true);
+    };
+
+    b1.addEventListener('click', () => {
+      state.broadcastOrder = faroShuffle(state.broadcastOrder, true);
+      refreshOut();
+    });
+
+    b3.addEventListener('click', () => {
+      let arr = [...state.broadcastOrder];
+      for (let k = 0; k < 3; k++) arr = faroShuffle(arr, true);
+      state.broadcastOrder = arr;
+      refreshOut();
+    });
+
+    bReset.addEventListener('click', () => {
+      state.broadcastOrder = [...state.allTracks];
+      refreshOut();
+    });
+
+    bCopy.addEventListener('click', () => {
+      outArea.select();
+      navigator.clipboard?.writeText(outArea.value);
+    });
+
+    modal.append(topRow, controls, outArea);
+    document.querySelector('.center-stage').appendChild(modal);
+    refreshOut();
+  }
+
+  /* ========================================================================
+     3D-СЦЕНА БЕСКОНЕЧНОСТИ: КОСМОС / НЕБО / ГОРИЗОНТ / ЗЕМЛЯ + ФОН WINDOWS
+     ======================================================================== */
+  function initInfinityCanvases() {
+    const innerCanvas = document.getElementById('infinity-canvas');
+    const outerCanvas = document.getElementById('outer-bg-canvas');
+    if (!innerCanvas || !outerCanvas) return;
+
+    const iCtx = innerCanvas.getContext('2d');
+    const oCtx = outerCanvas.getContext('2d');
+
+    const palettes = {
+      cosmos: {
+        skyTop: '#050814',
+        skyMid: '#0F2352',
+        nebulaA: 'rgba(92, 118, 255, 0.18)',
+        nebulaB: 'rgba(245, 176, 65, 0.14)',
+        sunCore: '#FFE599',
+        sunGlow: 'rgba(245, 176, 65, 0.45)',
+        groundTop: '#0B1633',
+        groundBot: '#040712',
+        rayColor: 'rgba(130, 177, 255, 0.28)',
+        ringIn: 'rgba(245, 176, 65, 0.34)',
+        ringOut: 'rgba(116, 185, 255, 0.24)'
+      },
+      sky: {
+        skyTop: '#060B1A',
+        skyMid: '#184487',
+        nebulaA: 'rgba(102, 178, 255, 0.22)',
+        nebulaB: 'rgba(162, 155, 254, 0.16)',
+        sunCore: '#D6EAF8',
+        sunGlow: 'rgba(133, 193, 233, 0.5)',
+        groundTop: '#0D254C',
+        groundBot: '#050C1C',
+        rayColor: 'rgba(133, 193, 233, 0.30)',
+        ringIn: 'rgba(133, 193, 233, 0.38)',
+        ringOut: 'rgba(162, 155, 254, 0.24)'
+      },
+      horizon: {
+        skyTop: '#09091C',
+        skyMid: '#36265C',
+        nebulaA: 'rgba(243, 156, 18, 0.20)',
+        nebulaB: 'rgba(231, 76, 60, 0.14)',
+        sunCore: '#FAD7A0',
+        sunGlow: 'rgba(243, 156, 18, 0.52)',
+        groundTop: '#1E1A3D',
+        groundBot: '#070814',
+        rayColor: 'rgba(245, 176, 65, 0.30)',
+        ringIn: 'rgba(245, 176, 65, 0.40)',
+        ringOut: 'rgba(235, 152, 78, 0.24)'
+      },
+      earth: {
+        skyTop: '#050A17',
+        skyMid: '#123C52',
+        nebulaA: 'rgba(88, 214, 141, 0.19)',
+        nebulaB: 'rgba(52, 152, 219, 0.16)',
+        sunCore: '#D4EFDF',
+        sunGlow: 'rgba(88, 214, 141, 0.46)',
+        groundTop: '#0C2B38',
+        groundBot: '#040E14',
+        rayColor: 'rgba(88, 214, 141, 0.28)',
+        ringIn: 'rgba(88, 214, 141, 0.38)',
+        ringOut: 'rgba(72, 201, 176, 0.24)'
+      }
+    };
+
+    const warpStars = Array.from({ length: 180 }, () => ({
+      angle: Math.random() * Math.PI * 2,
+      z: Math.random(),
+      speed: 0.0022 + Math.random() * 0.0038,
+      size: 0.6 + Math.random() * 1.5,
+      twinkle: Math.random() * Math.PI * 2
+    }));
+
+    const outerStars = Array.from({ length: 140 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.5 + Math.random() * 1.6,
+      phase: Math.random() * Math.PI * 2
+    }));
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      innerCanvas.width = innerCanvas.offsetWidth * dpr;
+      innerCanvas.height = innerCanvas.offsetHeight * dpr;
+      outerCanvas.width = window.innerWidth;
+      outerCanvas.height = window.innerHeight;
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    let tick = 0;
+
+    function renderFrame() {
+      const speedMult = state.isMuted ? 0.75 : 1.25;
+      tick += 0.014 * speedMult;
+
+      const w = innerCanvas.width;
+      const h = innerCanvas.height;
+      const pal = palettes[state.currentTheme] || palettes.cosmos;
+      const horizonY = h * 0.58;
+      const cx = w * 0.5;
+
+      const skyGrad = iCtx.createLinearGradient(0, 0, 0, horizonY);
+      skyGrad.addColorStop(0, pal.skyTop);
+      skyGrad.addColorStop(0.65, pal.skyMid);
+      skyGrad.addColorStop(1, pal.groundTop);
+      iCtx.fillStyle = skyGrad;
+      iCtx.fillRect(0, 0, w, horizonY);
+
+      const neb1X = cx + Math.sin(tick * 0.35) * (w * 0.26);
+      const neb1Y = horizonY * 0.42 + Math.cos(tick * 0.28) * (h * 0.06);
+      const nebGrad1 = iCtx.createRadialGradient(neb1X, neb1Y, 4, neb1X, neb1Y, w * 0.55);
+      nebGrad1.addColorStop(0, pal.nebulaA);
+      nebGrad1.addColorStop(1, 'rgba(5, 8, 20, 0)');
+      iCtx.fillStyle = nebGrad1;
+      iCtx.fillRect(0, 0, w, horizonY);
+
+      const neb2X = cx - Math.cos(tick * 0.25) * (w * 0.28);
+      const neb2Y = horizonY * 0.68;
+      const nebGrad2 = iCtx.createRadialGradient(neb2X, neb2Y, 4, neb2X, neb2Y, w * 0.48);
+      nebGrad2.addColorStop(0, pal.nebulaB);
+      nebGrad2.addColorStop(1, 'rgba(5, 8, 20, 0)');
+      iCtx.fillStyle = nebGrad2;
+      iCtx.fillRect(0, 0, w, horizonY);
+
+      const maxRadius = Math.hypot(w * 0.65, horizonY * 1.15);
+      warpStars.forEach(star => {
+        const prevZ = star.z;
+        star.z += star.speed * speedMult;
+        if (star.z >= 1) {
+          star.z = 0.02;
+          star.angle = Math.random() * Math.PI * 2;
+        }
+
+        const rNow = Math.pow(star.z, 1.85) * maxRadius;
+        const rPrev = Math.pow(Math.max(0.01, prevZ - star.speed * 1.6), 1.85) * maxRadius;
+
+        const x1 = cx + Math.cos(star.angle) * rPrev;
+        const y1 = horizonY + Math.sin(star.angle) * rPrev * 0.72;
+        const x2 = cx + Math.cos(star.angle) * rNow;
+        const y2 = horizonY + Math.sin(star.angle) * rNow * 0.72;
+
+        if (y2 <= horizonY + 4) {
+          const alpha = Math.min(0.95, star.z * (0.65 + 0.35 * Math.sin(tick * 3 + star.twinkle)));
+          iCtx.strokeStyle = `rgba(232, 238, 245, ${alpha.toFixed(2)})`;
+          iCtx.lineWidth = star.size * (0.4 + star.z * 0.9);
+          iCtx.beginPath();
+          iCtx.moveTo(x1, y1);
+          iCtx.lineTo(x2, y2);
+          iCtx.stroke();
+        }
+      });
+
+      const pulse = 1 + Math.sin(tick * (state.isMuted ? 1.1 : 2.4)) * (state.isMuted ? 0.05 : 0.14);
+      const sunRadius = w * 0.13 * pulse;
+
+      const sunHalo = iCtx.createRadialGradient(cx, horizonY, 2, cx, horizonY, sunRadius * 3.4);
+      sunHalo.addColorStop(0, pal.sunGlow);
+      sunHalo.addColorStop(0.5, pal.nebulaB);
+      sunHalo.addColorStop(1, 'rgba(7, 11, 25, 0)');
+      iCtx.fillStyle = sunHalo;
+      iCtx.beginPath();
+      iCtx.arc(cx, horizonY, sunRadius * 3.4, Math.PI, Math.PI * 2);
+      iCtx.fill();
+
+      const sunDisk = iCtx.createRadialGradient(cx, horizonY, 1, cx, horizonY, sunRadius);
+      sunDisk.addColorStop(0, pal.sunCore);
+      sunDisk.addColorStop(0.7, pal.sunGlow);
+      sunDisk.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      iCtx.fillStyle = sunDisk;
+      iCtx.beginPath();
+      iCtx.arc(cx, horizonY, sunRadius, Math.PI, Math.PI * 2);
+      iCtx.fill();
+
+      const groundGrad = iCtx.createLinearGradient(0, horizonY, 0, h);
+      groundGrad.addColorStop(0, pal.groundTop);
+      groundGrad.addColorStop(1, pal.groundBot);
+      iCtx.fillStyle = groundGrad;
+      iCtx.fillRect(0, horizonY, w, h - horizonY);
+
+      const reflGrad = iCtx.createLinearGradient(0, horizonY, 0, h);
+      reflGrad.addColorStop(0, pal.sunGlow);
+      reflGrad.addColorStop(0.45, pal.nebulaA);
+      reflGrad.addColorStop(1, 'rgba(4, 7, 18, 0)');
+      iCtx.globalAlpha = 0.32;
+      iCtx.beginPath();
+      iCtx.moveTo(cx - sunRadius * 1.1, horizonY);
+      iCtx.lineTo(cx + sunRadius * 1.1, horizonY);
+      iCtx.lineTo(cx + w * 0.42, h);
+      iCtx.lineTo(cx - w * 0.42, h);
+      iCtx.closePath();
+      iCtx.fillStyle = reflGrad;
+      iCtx.fill();
+      iCtx.globalAlpha = 1;
+
+      iCtx.strokeStyle = pal.rayColor;
+      iCtx.lineWidth = 1.1;
+      const rays = 14;
+      for (let i = -rays; i <= rays; i++) {
+        const spread = i / rays;
+        iCtx.beginPath();
+        iCtx.moveTo(cx + spread * (w * 0.04), horizonY);
+        iCtx.lineTo(cx + spread * (w * 1.65), h);
+        iCtx.stroke();
+      }
+
+      const flowIn = (tick * 0.42) % 1;
+      const stepsIn = 9;
+      for (let k = 0; k < stepsIn; k++) {
+        const t = (k + flowIn) / stepsIn;
+        const eased = Math.pow(t, 2.35);
+        const y = horizonY + eased * (h - horizonY);
+        iCtx.strokeStyle = pal.ringIn;
+        iCtx.lineWidth = 0.8 + eased * 1.6;
+        iCtx.globalAlpha = 0.25 + eased * 0.65;
+        iCtx.beginPath();
+        iCtx.moveTo(0, y);
+        iCtx.lineTo(w, y);
+        iCtx.stroke();
+      }
+
+      const flowOut = 1 - ((tick * 0.28) % 1);
+      const stepsOut = 6;
+      for (let k = 0; k < stepsOut; k++) {
+        const t = (k + flowOut) / stepsOut;
+        const eased = Math.pow(t, 2.1);
+        const y = horizonY + eased * (h - horizonY);
+        const halfSpan = (0.18 + eased * 0.82) * (w * 0.5);
+        iCtx.strokeStyle = pal.ringOut;
+        iCtx.lineWidth = 1.2;
+        iCtx.globalAlpha = (1 - eased) * 0.55;
+        iCtx.beginPath();
+        iCtx.moveTo(cx - halfSpan, y);
+        iCtx.lineTo(cx + halfSpan, y);
+        iCtx.stroke();
+      }
+      iCtx.globalAlpha = 1;
+
+      const lineGrad = iCtx.createLinearGradient(0, horizonY, w, horizonY);
+      lineGrad.addColorStop(0, 'rgba(255,255,255,0)');
+      lineGrad.addColorStop(0.5, pal.sunCore);
+      lineGrad.addColorStop(1, 'rgba(255,255,255,0)');
+      iCtx.strokeStyle = lineGrad;
+      iCtx.lineWidth = 1.6;
+      iCtx.beginPath();
+      iCtx.moveTo(0, horizonY);
+      iCtx.lineTo(w, horizonY);
+      iCtx.stroke();
+
+      const ow = outerCanvas.width;
+      const oh = outerCanvas.height;
+      oCtx.fillStyle = '#03050c';
+      oCtx.fillRect(0, 0, ow, oh);
+
+      if (ow > h * 0.62) {
+        const outerGlow = oCtx.createRadialGradient(ow * 0.5, oh * 0.55, 10, ow * 0.5, oh * 0.55, ow * 0.55);
+        outerGlow.addColorStop(0, pal.nebulaA);
+        outerGlow.addColorStop(0.5, pal.nebulaB);
+        outerGlow.addColorStop(1, 'rgba(3, 5, 12, 0)');
+        oCtx.fillStyle = outerGlow;
+        oCtx.fillRect(0, 0, ow, oh);
+
+        outerStars.forEach(os => {
+          const ox = ((os.x + tick * 0.004) % 1) * ow;
+          const oy = os.y * oh;
+          const a = 0.2 + 0.45 * Math.sin(tick * 1.5 + os.phase);
+          oCtx.fillStyle = `rgba(232, 238, 245, ${a.toFixed(2)})`;
+          oCtx.beginPath();
+          oCtx.arc(ox, oy, os.r, 0, Math.PI * 2);
+          oCtx.fill();
+        });
+      }
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    requestAnimationFrame(renderFrame);
+  }
+
+  /* ========================================================================
+     ИНИЦИАЛИЗАЦИЯ
+     ======================================================================== */
+  async function init() {
+    initInfinityCanvases();
+
+    navRadioBtn.addEventListener('click', () => {
+      stopCardMedia();
+      if (state.activeView === 'radio') {
+        toggleRadioMute();
+      } else {
+        switchView('radio');
+      }
+    });
+
+    navPlaylistBtn.addEventListener('click', () => {
+      stopCardMedia();
+      state.playlistStep = 'eras';
+      switchView('playlist');
+    });
+
+    dockBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        stopCardMedia();
+        switchView(btn.dataset.tab);
+      });
+    });
+
+    if (brandTitle) {
+      brandTitle.addEventListener('click', () => {
+        state.adminClicks += 1;
+        clearTimeout(state.adminClickTimer);
+        state.adminClickTimer = setTimeout(() => {
+          state.adminClicks = 0;
+        }, 1200);
+
+        if (state.adminClicks >= 5) {
+          state.adminClicks = 0;
+          openAdminFaroModal();
+        }
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (state.activeView !== 'media') return;
+      if (e.key === 'ArrowLeft') stepMedia(-1);
+      if (e.key === 'ArrowRight') stepMedia(1);
+    });
+
+    await loadCatalog();
+    switchView('radio');
+
+    setInterval(() => {
+      syncRadioStream(false);
+      updateRadioUI();
+    }, 1000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
